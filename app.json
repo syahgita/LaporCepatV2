@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "LaporCepat",
+    "slug": "laporcepat",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "laporcepat",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.laporcepat.app"
+    },
+    "android": {
+      "package": "com.laporcepat.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "LaporCepat membutuhkan akses kamera untuk mengambil foto bukti kerusakan."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "LaporCepat membutuhkan akses lokasi untuk menentukan titik koordinat laporan."
+        }
+      ],
+      "expo-notifications"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
