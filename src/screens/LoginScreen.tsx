@@ -102,10 +102,23 @@ export default function LoginScreen({ onGoRegister }: { onGoRegister: () => void
         </View>
 
         {ENABLE_DEMO ? (
-          <Pressable style={styles.demo} onPress={() => run(loginDemo)} disabled={busy} accessibilityRole="button" accessibilityLabel="Gunakan akun demo">
-            <Ionicons name="flash" size={19} color={colors.primaryDark} />
-            <Text style={styles.demoText}>Masuk 1-Klik dengan Akun Demo</Text>
-          </Pressable>
+          <View style={styles.demoBox}>
+            <View style={styles.demoHead}>
+              <Ionicons name="flash" size={16} color={colors.primaryDark} />
+              <Text style={styles.demoText}>Masuk 1-Klik Akun Demo (Khusus Pengujian)</Text>
+            </View>
+            <View style={styles.demoRoles}>
+              <Pressable style={styles.demoRoleBtn} onPress={() => run(() => loginDemo('user'))} disabled={busy} accessibilityRole="button" accessibilityLabel="Demo User">
+                <Text style={styles.demoRoleText}>User</Text>
+              </Pressable>
+              <Pressable style={[styles.demoRoleBtn, styles.demoRoleAdmin]} onPress={() => run(() => loginDemo('admin'))} disabled={busy} accessibilityRole="button" accessibilityLabel="Demo Admin">
+                <Text style={[styles.demoRoleText, { color: '#4338CA' }]}>Admin</Text>
+              </Pressable>
+              <Pressable style={[styles.demoRoleBtn, styles.demoRoleTeknisi]} onPress={() => run(() => loginDemo('teknisi'))} disabled={busy} accessibilityRole="button" accessibilityLabel="Demo Teknisi">
+                <Text style={[styles.demoRoleText, { color: '#0E7490' }]}>Teknisi</Text>
+              </Pressable>
+            </View>
+          </View>
         ) : null}
 
         <View style={styles.footer}>
@@ -138,8 +151,14 @@ const styles = StyleSheet.create({
   method: { flex: 1, minHeight: 92, borderRadius: 18, backgroundColor: '#fff', borderWidth: 1, borderColor: '#EAECF7', alignItems: 'center', justifyContent: 'center', gap: 8 },
   methodIcon: { width: 46, height: 46, borderRadius: 15, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' },
   methodText: { fontSize: 13.5, fontWeight: '800', color: colors.text },
-  demo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 52, marginTop: 14, borderRadius: 15, backgroundColor: '#FFFBEB', borderWidth: 1.5, borderColor: '#FDE68A', borderStyle: 'dashed' },
-  demoText: { fontSize: 14.5, fontWeight: '800', color: colors.primaryDark },
+  demoBox: { marginTop: 14, padding: 12, borderRadius: 15, backgroundColor: '#FFFBEB', borderWidth: 1.5, borderColor: '#FDE68A', borderStyle: 'dashed', gap: 10 },
+  demoHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  demoText: { fontSize: 13.5, fontWeight: '800', color: colors.primaryDark },
+  demoRoles: { flexDirection: 'row', gap: 8 },
+  demoRoleBtn: { flex: 1, minHeight: 40, borderRadius: 11, backgroundColor: '#fff', borderWidth: 1, borderColor: '#FDE68A', alignItems: 'center', justifyContent: 'center' },
+  demoRoleAdmin: { backgroundColor: '#EEF0FE', borderColor: '#C7D2FE' },
+  demoRoleTeknisi: { backgroundColor: '#ECFEFF', borderColor: '#A5F3FC' },
+  demoRoleText: { fontSize: 13, fontWeight: '800', color: '#B45309' },
   footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 24 },
   footerText: { fontSize: 14.5, color: colors.muted },
   linkHit: { minHeight: 44, justifyContent: 'center' },

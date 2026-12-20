@@ -18,6 +18,7 @@ import type { Laporan, StatusLaporan, LaporanBaru } from '../services/laporanApi
 import { getCuaca } from '../services/cuacaApi';
 import CuacaCard from '../components/CuacaCard';
 import type { CuacaInfo } from '../types/cuaca';
+import { useAuth } from '../context/auth-context';
 
 export type AppScreen = 'home' | 'peta' | 'buat' | 'profil' | 'riwayat';
 
@@ -39,7 +40,7 @@ const ERR_META: Record<string, { icon: IconName; bg: string; fg: string }> = {
 export default function HomeScreen({
   laporan = [], onNavigate = () => {}, loading = false,
   error = '', onRefresh = () => {}, onDelete = async () => {},
-  onUpdateStatus = null,
+  onUpdateStatus = null, onRequestCancel = null, onResolveCancel = null,
 }: {
   laporan?: Laporan[];
   onNavigate?: (screen: AppScreen) => void;
@@ -48,7 +49,11 @@ export default function HomeScreen({
   onRefresh?: () => Promise<unknown> | void;
   onDelete?: (id: string | number | null) => Promise<unknown> | void;
   onUpdateStatus?: ((id: string | number | null, status: StatusLaporan) => Promise<unknown>) | null;
+  onRequestCancel?: ((id: string | number | null, alasan: string) => Promise<unknown>) | null;
+  onResolveCancel?: ((id: string | number | null, setujui: boolean) => Promise<unknown>) | null;
 }): React.JSX.Element {
+  const { user } = useAuth();
+  const role = user?.role ?? 'user';
   const { width } = useWindowDimensions();
   const isLayarLebar = width >= 600;
   const insets = useSafeAreaInsets();
@@ -189,14 +194,16 @@ export default function HomeScreen({
             <Text style={styles.heroTitle}>Lapor Kerusakan,{'\n'}Pantau Perbaikan</Text>
             <Text style={styles.heroSub}>Foto, laporkan, dan pantau fasilitas umum di lingkunganmu.</Text>
             <View style={styles.heroBtns}>
-              <Pressable
-                style={({ pressed }) => [styles.heroPrimary, pressed && { opacity: 0.85 }]}
-                onPress={() => onNavigate('buat')}
-                accessibilityRole="button" accessibilityLabel="Buat laporan baru"
-              >
-                <Ionicons name="add-circle" size={19} color={colors.primary} />
-                <Text style={styles.heroPrimaryText}>Buat Laporan</Text>
-              </Pressable>
+              {role !== 'teknisi' && (
+                <Pressable
+                  style={({ pressed }) => [styles.heroPrimary, pressed && { opacity: 0.85 }]}
+                  onPress={() => onNavigate('buat')}
+                  accessibilityRole="button" accessibilityLabel="Buat laporan baru"
+                >
+                  <Ionicons name="add-circle" size={19} color={colors.primary} />
+                  <Text style={styles.heroPrimaryText}>Buat Laporan</Text>
+                </Pressable>
+              )}
               <Pressable
                 style={styles.heroGhost}
                 onPress={onRefresh}
@@ -277,12 +284,18 @@ export default function HomeScreen({
           <ReportList
             isLayarLebar={isLayarLebar}
             laporan={tampil}
-            onUpdateStatus={onUpdateStatus}
-            onDelete={async (id) => {
-              const ok = await confirmDialog('Hapus laporan?', 'Laporan ini akan dihapus secara permanen.', 'Hapus');
-              if (ok) onDelete(id);
-            }}
-            onDetail={(item) => notify('Detail', `${item.judul}\n${item.lokasi}\nStatus: ${item.status}`)}
+            onUpdateStatus={role === 'admin' || role === 'teknisi' ? onUpdateStatus : null}
+            onDelete={
+              role === 'admin'
+                ? async (id) => {
+                    const ok = await confirmDialog('Hapus laporan?', 'Laporan ini akan dihapus secara permanen.', 'Hapus');
+                    if (ok) onDelete(id);
+                  }
+                : null
+            }
+            onRequestCancel={onRequestCancel}
+            onResolveCancel={onResolveCancel}
+            onDetail={null}
           />
         )}
         <View style={{ height: 96 }} />
@@ -292,16 +305,18 @@ export default function HomeScreen({
       <View style={[styles.nav, { paddingBottom: 10 + insets.bottom }]}>
         <NavItem icon="home" label="Beranda" active onPress={() => {}} />
         <NavItem icon="map-outline" label="Peta" onPress={() => onNavigate('peta')} />
-        <View style={styles.fabWrap}>
-          <Pressable
-            style={({ pressed }) => [styles.fab, pressed && { transform: [{ scale: 0.94 }] }]}
-            onPress={() => onNavigate('buat')}
-            accessibilityRole="button" accessibilityLabel="Buat laporan"
-          >
-            <Ionicons name="add" size={30} color="#fff" />
-          </Pressable>
-          <Text style={styles.fabLabel}>Lapor</Text>
-        </View>
+        {role !== 'teknisi' && (
+          <View style={styles.fabWrap}>
+            <Pressable
+              style={({ pressed }) => [styles.fab, pressed && { transform: [{ scale: 0.94 }] }]}
+              onPress={() => onNavigate('buat')}
+              accessibilityRole="button" accessibilityLabel="Buat laporan"
+            >
+              <Ionicons name="add" size={30} color="#fff" />
+            </Pressable>
+            <Text style={styles.fabLabel}>Lapor</Text>
+          </View>
+        )}
         <NavItem icon="time-outline" label="Riwayat" onPress={() => onNavigate('riwayat')} />
         <NavItem icon="person-outline" label="Profil" onPress={() => onNavigate('profil')} />
       </View>

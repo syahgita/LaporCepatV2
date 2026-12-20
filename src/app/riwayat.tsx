@@ -4,7 +4,7 @@ import RiwayatScreen from '@/screens/RiwayatScreen';
 import { useLaporan } from '@/context/laporan-context';
 
 export default function RiwayatRoute(): React.JSX.Element {
-  const { laporan, hapusLaporan, perbaruiStatus } = useLaporan();
+  const { laporan, hapusLaporan, perbaruiStatus, ajukanPembatalan, prosesPembatalan } = useLaporan();
 
   return (
     <RiwayatScreen
@@ -12,6 +12,8 @@ export default function RiwayatRoute(): React.JSX.Element {
       onBack={() => router.back()}
       onDelete={hapusLaporan}
       onUpdateStatus={perbaruiStatus}
+      onRequestCancel={ajukanPembatalan}
+      onResolveCancel={prosesPembatalan}
     />
   );
 }

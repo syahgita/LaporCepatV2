@@ -3,10 +3,10 @@ import { api, ApiError, PESAN_API } from './apiClient';
 import { supabase, supabaseConfigured } from '../lib/supabase';
 import { laporanAwal } from '../dummy-data/laporanAwal';
 import { Laporan, STATUS_VALID } from '../dummy-data/models';
-import type { LaporanProps, StatusLaporan } from '../dummy-data/models';
+import type { LaporanProps, StatusLaporan, UserRole } from '../dummy-data/models';
 import { delay } from '../utils/delay';
 
-export type { StatusLaporan };
+export type { StatusLaporan, UserRole };
 import type { IconName } from '../constants/theme';
 
 export { ApiError, Laporan, STATUS_VALID };
@@ -33,6 +33,7 @@ export interface LaporanBaru {
   lat?: number | null;
   lng?: number | null;
   foto?: string | null;
+  userId?: string | null;
 }
 
 export type LaporanId = LaporanProps['id'];
@@ -71,24 +72,32 @@ function validateInput({ judul, lokasi, status }: { judul?: string; lokasi?: str
   if (Object.keys(e).length) throw new ApiError('Validasi gagal.', 400, e);
 }
 
-export async function getLaporan(): Promise<Laporan[]> {
+const TEKNISI_STATUSES: StatusLaporan[] = ['Diverifikasi', 'Dikerjakan', 'Selesai'];
+
+export async function getLaporan(role?: UserRole): Promise<Laporan[]> {
   if (isSupabaseMode()) {
     lemparSimulasi();
-    const { data, error } = await supabase
+    let query = supabase
       .from('laporan')
       .select('*')
       .order('created_at', { ascending: false });
+    if (role === 'teknisi') {
+      query = query.in('status', TEKNISI_STATUSES);
+    }
+    const { data, error } = await query;
     if (error) lemparSupabaseError(error);
     return (data ?? []).map((row) => Laporan.fromBackend(row));
   }
   if (isMockMode()) {
     await delay(MOCK_DELAY_MS);
     lemparSimulasi();
-    return mockDb.map((x) => new Laporan(x.toJSON()));
+    const list = mockDb.map((x) => new Laporan(x.toJSON()));
+    return role === 'teknisi' ? list.filter((x) => TEKNISI_STATUSES.includes(x.status)) : list;
   }
   const data = await api.get('/laporan');
   const list: any[] = Array.isArray(data) ? data : data?.data ?? [];
-  return list.map((row) => Laporan.fromBackend(row));
+  const mapped = list.map((row) => Laporan.fromBackend(row));
+  return role === 'teknisi' ? mapped.filter((x) => TEKNISI_STATUSES.includes(x.status)) : mapped;
 }
 
 export async function getLaporanById(id: LaporanId): Promise<Laporan> {
@@ -111,9 +120,9 @@ export async function getLaporanById(id: LaporanId): Promise<Laporan> {
   return Laporan.fromBackend(await api.get(`/laporan/${id}`));
 }
 
-export async function createLaporan({ judul, lokasi, emoji = '💡', status = 'Dilaporkan', deskripsi = '', lat = null, lng = null, foto = null }: LaporanBaru): Promise<Laporan> {
+export async function createLaporan({ judul, lokasi, emoji = '💡', status = 'Dilaporkan', deskripsi = '', lat = null, lng = null, foto = null, userId = null }: LaporanBaru): Promise<Laporan> {
   validateInput({ judul, lokasi, status });
-  const baru = new Laporan({ judul, lokasi, emoji, status, deskripsi, lat, lng, foto });
+  const baru = new Laporan({ judul, lokasi, emoji, status, deskripsi, lat, lng, foto, userId });
   baru.validate();
 
   if (isSupabaseMode()) {
@@ -191,6 +200,89 @@ export async function deleteLaporan(id: LaporanId): Promise<boolean> {
   }
   await api.del(`/laporan/${id}`);
   return true;
+}
+
+export async function requestCancelLaporan(id: LaporanId, reason: string): Promise<Laporan> {
+  const clean = String(reason || '').trim();
+  if (clean.length < 10) {
+    throw new ApiError('Alasan pembatalan harus kuat (minimal 10 karakter).', 400);
+  }
+  if (isSupabaseMode()) {
+    lemparSimulasi();
+    const { data: existing, error: fetchErr } = await supabase
+      .from('laporan')
+      .select('status')
+      .eq('id', id)
+      .single();
+    if (fetchErr) lemparSupabaseError(fetchErr);
+    if (existing?.status !== 'Dilaporkan') {
+      throw new ApiError('Pembatalan hanya dapat diajukan saat laporan belum diverifikasi Admin.', 400);
+    }
+    const { data, error } = await supabase
+      .from('laporan')
+      .update({
+        cancel_reason: clean,
+        cancel_requested_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id)
+      .select()
+      .single();
+    if (error) lemparSupabaseError(error);
+    return Laporan.fromBackend(data);
+  }
+  if (isMockMode()) {
+    await delay(MOCK_DELAY_MS / 2);
+    lemparSimulasi();
+    const i = mockDb.findIndex((x) => String(x.id) === String(id));
+    if (i < 0) throw new ApiError('Laporan tidak ditemukan.', 404);
+    if (mockDb[i].status !== 'Dilaporkan') {
+      throw new ApiError('Pembatalan hanya dapat diajukan saat laporan belum diverifikasi Admin.', 400);
+    }
+    const updated = new Laporan({
+      ...mockDb[i].toJSON(),
+      cancelReason: clean,
+      cancelRequestedAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+    mockDb[i] = updated;
+    return updated;
+  }
+  return Laporan.fromBackend(await api.patch(`/laporan/${id}`, { cancelReason: clean }));
+}
+
+export async function resolveCancelLaporan(id: LaporanId, approve: boolean): Promise<Laporan> {
+  if (isSupabaseMode()) {
+    lemparSimulasi();
+    const patch = approve
+      ? { status: 'Dibatalkan', updated_at: new Date().toISOString() }
+      : { cancel_reason: null, cancel_requested_at: null, updated_at: new Date().toISOString() };
+    const { data, error } = await supabase
+      .from('laporan')
+      .update(patch)
+      .eq('id', id)
+      .select()
+      .single();
+    if (error) lemparSupabaseError(error);
+    return Laporan.fromBackend(data);
+  }
+  if (isMockMode()) {
+    await delay(MOCK_DELAY_MS / 2);
+    lemparSimulasi();
+    const i = mockDb.findIndex((x) => String(x.id) === String(id));
+    if (i < 0) throw new ApiError('Laporan tidak ditemukan.', 404);
+    const prev = mockDb[i].toJSON();
+    const updated = new Laporan({
+      ...prev,
+      status: approve ? 'Dibatalkan' : prev.status,
+      cancelReason: approve ? prev.cancelReason : null,
+      cancelRequestedAt: approve ? prev.cancelRequestedAt : null,
+      updatedAt: Date.now(),
+    });
+    mockDb[i] = updated;
+    return updated;
+  }
+  return Laporan.fromBackend(await api.patch(`/laporan/${id}`, { approveCancel: approve }));
 }
 
 export function resetMock(): void {

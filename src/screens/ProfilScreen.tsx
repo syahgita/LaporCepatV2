@@ -64,7 +64,7 @@ export default function ProfilScreen({ onBack, laporanCount = 0, onBuat = () => 
             <Text style={styles.sub}>@{user?.username} • {user?.email}</Text>
             <View style={styles.pillRow}>
               <View style={styles.pill}><Ionicons name="shield-checkmark" size={12} color="#4ADE80" /><Text style={styles.pillText}>Terverifikasi</Text></View>
-              <View style={styles.pill}><Ionicons name="location" size={12} color="#C7BFFF" /><Text style={styles.pillText}>Warga Aktif</Text></View>
+              <View style={styles.pill}><Ionicons name="person" size={12} color="#C7BFFF" /><Text style={styles.pillText}>{user?.role === 'admin' ? 'Admin' : user?.role === 'teknisi' ? 'Teknisi' : 'Warga (User)'}</Text></View>
             </View>
           </View>
         </View>
@@ -78,13 +78,15 @@ export default function ProfilScreen({ onBack, laporanCount = 0, onBuat = () => 
       </LinearGradient>
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        <Pressable style={[styles.cta, shadow.pop]} onPress={onBuat} accessibilityRole="button" accessibilityLabel="Buat laporan baru">
-          <LinearGradient colors={['#8B5CF6', '#4338CA']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.ctaGrad}>
-            <Ionicons name="add-circle" size={22} color="#fff" />
-            <Text style={styles.ctaText}>Buat Laporan Baru</Text>
-            <Ionicons name="chevron-forward" size={18} color="#fff" />
-          </LinearGradient>
-        </Pressable>
+        {user?.role !== 'teknisi' && (
+          <Pressable style={[styles.cta, shadow.pop]} onPress={onBuat} accessibilityRole="button" accessibilityLabel="Buat laporan baru">
+            <LinearGradient colors={['#8B5CF6', '#4338CA']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.ctaGrad}>
+              <Ionicons name="add-circle" size={22} color="#fff" />
+              <Text style={styles.ctaText}>Buat Laporan Baru</Text>
+              <Ionicons name="chevron-forward" size={18} color="#fff" />
+            </LinearGradient>
+          </Pressable>
+        )}
 
         <Text style={styles.group}>Keamanan & Notifikasi</Text>
         <View style={[styles.menu, shadow.card]}>

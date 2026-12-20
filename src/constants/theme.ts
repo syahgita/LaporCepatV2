@@ -62,6 +62,7 @@ export const statusStyle: Record<string, StatusMeta> = {
   Dikerjakan: { bg: '#DBEAFE', text: '#1D4ED8', dot: '#3B82F6' },
   Selesai: { bg: '#DCFCE7', text: '#15803D', dot: '#22C55E' },
   Ditolak: { bg: '#FEE2E2', text: '#B91C1C', dot: '#EF4444' },
+  Dibatalkan: { bg: '#F1F5F9', text: '#475569', dot: '#64748B' },
 };
 
 export interface CategoryMeta { icon: IconName; bg: string; fg: string }
