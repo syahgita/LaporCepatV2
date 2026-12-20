@@ -11,14 +11,16 @@ import { confirmDialog } from '../utils/dialog';
 import type { Laporan, StatusLaporan } from '../services/laporanApi';
 
 const FILTERS: Array<'Semua' | StatusLaporan> = [
-  'Semua', 'Dilaporkan', 'Diverifikasi', 'Dikerjakan', 'Selesai', 'Ditolak',
+  'Semua', 'Dilaporkan', 'Diverifikasi', 'Dikerjakan', 'Selesai', 'Ditolak', 'Dibatalkan',
 ];
 
-export default function RiwayatScreen({ laporan = [], onBack = () => {}, onDelete = null, onUpdateStatus = null }: {
+export default function RiwayatScreen({ laporan = [], onBack = () => {}, onDelete = null, onUpdateStatus = null, onRequestCancel = null, onResolveCancel = null }: {
   laporan?: Laporan[];
   onBack?: () => void;
   onDelete?: ((id: string | number | null) => Promise<unknown>) | null;
   onUpdateStatus?: ((id: string | number | null, status: StatusLaporan) => Promise<unknown>) | null;
+  onRequestCancel?: ((id: string | number | null, alasan: string) => Promise<unknown>) | null;
+  onResolveCancel?: ((id: string | number | null, setujui: boolean) => Promise<unknown>) | null;
 }): React.JSX.Element {
   const insets = useSafeAreaInsets();
   const [filter, setFilter] = useState<'Semua' | StatusLaporan>('Semua');
@@ -71,6 +73,8 @@ export default function RiwayatScreen({ laporan = [], onBack = () => {}, onDelet
           isLayarLebar={false}
           laporan={tampil}
           onUpdateStatus={onUpdateStatus}
+          onRequestCancel={onRequestCancel}
+          onResolveCancel={onResolveCancel}
           onDelete={
             onDelete
               ? async (id) => {

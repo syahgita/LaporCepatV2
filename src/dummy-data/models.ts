@@ -4,9 +4,11 @@
 // ke backend (payload), dan representasi default.
 // ============================================================
 
-export type StatusLaporan = 'Dilaporkan' | 'Diverifikasi' | 'Dikerjakan' | 'Selesai' | 'Ditolak';
+export type UserRole = 'user' | 'admin' | 'teknisi';
 
-export const STATUS_VALID: StatusLaporan[] = ['Dilaporkan', 'Diverifikasi', 'Dikerjakan', 'Selesai', 'Ditolak'];
+export type StatusLaporan = 'Dilaporkan' | 'Diverifikasi' | 'Dikerjakan' | 'Selesai' | 'Ditolak' | 'Dibatalkan';
+
+export const STATUS_VALID: StatusLaporan[] = ['Dilaporkan', 'Diverifikasi', 'Dikerjakan', 'Selesai', 'Ditolak', 'Dibatalkan'];
 
 export class ValidationError extends Error {
   errors: Record<string, string>;
@@ -41,6 +43,9 @@ export interface LaporanProps {
   lat?: number | null;
   lng?: number | null;
   foto?: string | null;
+  userId?: string | null;
+  cancelReason?: string | null;
+  cancelRequestedAt?: number | string | null;
   createdAt?: number | string | null;
   updatedAt?: number | string | null;
 }
@@ -57,6 +62,9 @@ export class Laporan {
   lat: number | null;
   lng: number | null;
   foto: string | null;
+  userId: string | null;
+  cancelReason: string | null;
+  cancelRequestedAt: number | string | null;
   createdAt: number | string | null;
   updatedAt: number | string | null;
 
@@ -70,6 +78,9 @@ export class Laporan {
     lat = null,
     lng = null,
     foto = null,
+    userId = null,
+    cancelReason = null,
+    cancelRequestedAt = null,
     createdAt = null,
     updatedAt = null,
   }: LaporanProps = {}) {
@@ -82,6 +93,9 @@ export class Laporan {
     this.lat = lat != null ? Number(lat) : null;
     this.lng = lng != null ? Number(lng) : null;
     this.foto = foto ?? null;
+    this.userId = userId ?? null;
+    this.cancelReason = cancelReason ?? null;
+    this.cancelRequestedAt = cancelRequestedAt ?? null;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
   }
@@ -133,6 +147,9 @@ export class Laporan {
       lat: this.lat,
       lng: this.lng,
       foto: this.foto,
+      userId: this.userId,
+      cancelReason: this.cancelReason,
+      cancelRequestedAt: this.cancelRequestedAt,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,
     };
@@ -149,6 +166,9 @@ export class Laporan {
       lat: row.lat ?? row.latitude ?? null,
       lng: row.lng ?? row.longitude ?? null,
       foto: row.foto ?? row.photo ?? row.image ?? null,
+      userId: row.userId ?? row.user_id ?? null,
+      cancelReason: row.cancelReason ?? row.cancel_reason ?? null,
+      cancelRequestedAt: row.cancelRequestedAt ?? row.cancel_requested_at ?? null,
       createdAt: row.createdAt ?? row.created_at ?? null,
       updatedAt: row.updatedAt ?? row.updated_at ?? null,
     });
@@ -165,6 +185,9 @@ export class Laporan {
       lat: row.lat ?? null,
       lng: row.lng ?? null,
       foto: row.foto ?? null,
+      userId: row.userId ?? null,
+      cancelReason: row.cancelReason ?? null,
+      cancelRequestedAt: row.cancelRequestedAt ?? null,
       createdAt: row.createdAt ?? row.created_at ?? null,
       updatedAt: row.updatedAt ?? row.updated_at ?? null,
     });

@@ -2,8 +2,11 @@ import { API_BASE_URL } from '../constants/config';
 import { api, ApiError, setJwtToken, clearJwtToken } from './apiClient';
 import { storage } from './storage';
 import { supabase, supabaseConfigured } from '../lib/supabase';
+import type { UserRole } from '../dummy-data/models';
 import * as Crypto from 'expo-crypto';
 import * as LocalAuthentication from 'expo-local-authentication';
+
+export type { UserRole };
 
 export interface RegisterData {
   nama?: string;
@@ -18,6 +21,7 @@ export interface AuthUser {
   nama: string;
   username: string;
   email: string;
+  role: UserRole;
 }
 
 export type SessionResult = AuthUser & { token: string };
@@ -46,6 +50,7 @@ type MockRecord = {
   nama: string;
   username: string;
   email: string;
+  role?: UserRole;
   salt: string;
   hash: string;
   createdAt: number;
@@ -76,7 +81,8 @@ const base64Url = (str: string): string => {
 };
 const encodePayload = (obj: unknown): string => base64Url(JSON.stringify(obj));
 const userKey = async (id: unknown): Promise<string> => 'laporcepat.user.' + (await sha256(norm(id))).slice(0, 32);
-const publicUser = (r: any): AuthUser => ({ id: r.id, nama: r.nama, username: r.username, email: r.email });
+const normalizeRole = (r: unknown): UserRole => (r === 'admin' || r === 'teknisi' ? r : 'user');
+const publicUser = (r: any): AuthUser => ({ id: r.id, nama: r.nama, username: r.username, email: r.email, role: normalizeRole(r.role) });
 
 async function hashPassword(password: string, salt: string): Promise<string> {
   let h = await sha256(salt + password);
@@ -151,18 +157,20 @@ async function recordFail(): Promise<void> {
 const clearFails = (): Promise<void> => storage.remove(K_TRIES);
 
 async function startSession(record: MockRecord): Promise<SessionResult> {
-  const token = await signJwt({ sub: record.id, email: record.email, nama: record.nama, role: 'warga' });
-  const session = { token, user: publicUser(record), expiresAt: Date.now() + SESSION_MS };
+  const role = normalizeRole(record.role);
+  const token = await signJwt({ sub: record.id, email: record.email, nama: record.nama, role });
+  const session = { token, user: publicUser({ ...record, role }), expiresAt: Date.now() + SESSION_MS };
   await storage.set(K_SESSION, JSON.stringify(session));
   await setJwtToken(token); // access token disimpan untuk Authorization: Bearer
   return { ...session.user, token };
 }
 
-function mapSupabaseUser(u: { id: string; email?: string; user_metadata?: Record<string, any> }, token: string): SessionResult {
+function mapSupabaseUser(u: { id: string; email?: string; user_metadata?: Record<string, any>; app_metadata?: Record<string, any> }, token: string): SessionResult {
   const email = u.email || '';
   const username = String(u.user_metadata?.username || email.split('@')[0] || 'warga');
   const nama = String(u.user_metadata?.nama || username);
-  return { id: u.id, nama, username, email, token };
+  const role = normalizeRole(u.app_metadata?.role ?? u.user_metadata?.role);
+  return { id: u.id, nama, username, email, role, token };
 }
 
 export async function restoreSession(): Promise<SessionResult | null> {
@@ -235,7 +243,7 @@ export async function register(data: RegisterData): Promise<any> {
     const { data: res, error } = await supabase.auth.signUp({
       email,
       password: data.password || '',
-      options: { data: { nama, username } },
+      options: { data: { nama, username, role: 'user' } },
     });
     if (error) throw new AuthError(error.message);
     if (res.session?.user) {
@@ -261,6 +269,7 @@ export async function register(data: RegisterData): Promise<any> {
     nama: (data.nama || '').trim(),
     username: norm(data.username),
     email: norm(data.email),
+    role: 'user',
     salt,
     hash: await hashPassword(data.password || '', salt),
     createdAt: Date.now(),
@@ -305,10 +314,21 @@ export async function login(identifier: string, password: string): Promise<any> 
   return startSession(record);
 }
 
-const DEMO: { nama: string; username: string; email: string; password: string } = { nama: 'Warga Demo', username: 'demo', email: 'demo@laporcepat.id', password: 'demo12345' };
-export async function loginDemo(): Promise<any> {
-  if (!(await storage.get(await userKey(DEMO.email)))) return register(DEMO);
-  return login(DEMO.email, DEMO.password);
+const DEMO_ACCOUNTS: Record<UserRole, { id: string; nama: string; username: string; email: string }> = {
+  user: { id: 'demo-user-1', nama: 'Warga Demo', username: 'demo', email: 'demo@laporcepat.id' },
+  admin: { id: 'demo-admin-1', nama: 'Admin LaporCepat', username: 'admin', email: 'admin@laporcepat.id' },
+  teknisi: { id: 'demo-teknisi-1', nama: 'Teknisi Lapangan', username: 'teknisi', email: 'teknisi@laporcepat.id' },
+};
+
+export async function loginDemo(role: UserRole = 'user'): Promise<SessionResult> {
+  const akun = DEMO_ACCOUNTS[role] || DEMO_ACCOUNTS.user;
+  return startSession({
+    ...akun,
+    role,
+    salt: '',
+    hash: '',
+    createdAt: Date.now(),
+  });
 }
 
 export interface BiometricInfo {

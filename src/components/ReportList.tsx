@@ -5,9 +5,10 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { colors, shadow, statusStyle, categoryMeta } from '../constants/theme';
 import LaporanDetailModal from './LaporanDetailModal';
-import type { Laporan, StatusLaporan } from '../dummy-data/models';
+import type { Laporan, StatusLaporan, UserRole } from '../dummy-data/models';
 import type { IconName } from '../constants/theme';
 import { waktuRelatif } from '../utils/time';
+import { useAuth } from '../context/auth-context';
 
 // Alur status maju satu langkah: Dilaporkan -> Diverifikasi -> Dikerjakan -> Selesai.
 const NEXT_STATUS: Partial<Record<StatusLaporan, StatusLaporan>> = {
@@ -20,11 +21,12 @@ const NEXT_STATUS: Partial<Record<StatusLaporan, StatusLaporan>> = {
 interface AksiStatus { label: string; icon: IconName; bg: string; fg: string }
 const AKSI_STATUS: Record<StatusLaporan, AksiStatus> = {
   Diverifikasi: { label: 'Verifikasi', icon: 'checkmark-circle-outline', bg: colors.infoBg, fg: colors.info },
-  Dikerjakan: { label: 'Kerjakan', icon: 'construct-outline', bg: colors.warningBg, fg: colors.warning },
+  Dikerjakan: { label: 'Klaim Kerjakan', icon: 'construct-outline', bg: colors.warningBg, fg: colors.warning },
   Selesai: { label: 'Selesaikan', icon: 'flag-outline', bg: colors.successBg, fg: colors.success },
-  // Ditolak & Dilaporkan tidak punya tombol aksi maju.
+  // Ditolak, Dibatalkan & Dilaporkan tidak punya tombol aksi maju.
   Dilaporkan: { label: '', icon: 'apps', bg: 'transparent', fg: 'transparent' },
   Ditolak: { label: '', icon: 'apps', bg: 'transparent', fg: 'transparent' },
+  Dibatalkan: { label: '', icon: 'apps', bg: 'transparent', fg: 'transparent' },
 };
 
 export interface ReportListProps {
@@ -34,6 +36,8 @@ export interface ReportListProps {
   onDelete?: ((id: string | number | null) => void | Promise<unknown>) | null;
   onDetail?: ((item: Laporan) => void) | null;
   onUpdateStatus?: ((id: string | number | null, status: StatusLaporan) => Promise<unknown>) | null;
+  onRequestCancel?: ((id: string | number | null, alasan: string) => Promise<unknown>) | null;
+  onResolveCancel?: ((id: string | number | null, setujui: boolean) => Promise<unknown>) | null;
 }
 
 export default function ReportList({
@@ -41,7 +45,11 @@ export default function ReportList({
   onDelete = null,
   onDetail = null,
   onUpdateStatus = null,
+  onRequestCancel = null,
+  onResolveCancel = null,
 }: ReportListProps): React.JSX.Element {
+  const { user } = useAuth();
+  const role: UserRole = user?.role ?? 'user';
   const [detail, setDetail] = useState<Laporan | null>(null);
 
   const { width: lebarLayar } = useWindowDimensions();
@@ -81,9 +89,10 @@ export default function ReportList({
           <ReportCard
             key={item.id}
             item={item}
+            role={role}
             lebarKartu={lebarKartu}
             onUpdateStatus={onUpdateStatus}
-            onDelete={onDelete}
+            onDelete={role === 'admin' ? onDelete : null}
             onDetail={(selected) => { setDetail(selected); onDetail?.(selected); }}
           />
         ))}
@@ -92,9 +101,12 @@ export default function ReportList({
       <LaporanDetailModal
         visible={!!detailFresh}
         laporan={detailFresh}
+        role={role}
         onClose={() => setDetail(null)}
-        onDelete={onDelete ? async (id) => { onDelete(id); setDetail(null); } : null}
-        onUpdateStatus={onUpdateStatus}
+        onDelete={role === 'admin' && onDelete ? async (id) => { onDelete(id); setDetail(null); } : null}
+        onUpdateStatus={role === 'admin' || role === 'teknisi' ? onUpdateStatus : null}
+        onRequestCancel={onRequestCancel}
+        onResolveCancel={onResolveCancel}
       />
     </View>
   );
@@ -102,12 +114,14 @@ export default function ReportList({
 
 const ReportCard = React.memo(function ReportCard({
   item,
+  role,
   lebarKartu,
   onUpdateStatus,
   onDelete,
   onDetail,
 }: {
   item: Laporan;
+  role: UserRole;
   lebarKartu: string;
   onUpdateStatus?: ((id: string | number | null, status: StatusLaporan) => Promise<unknown>) | null;
   onDelete?: ((id: string | number | null) => void | Promise<unknown>) | null;
@@ -115,7 +129,13 @@ const ReportCard = React.memo(function ReportCard({
 }): React.JSX.Element {
   const st = useMemo(() => statusStyle[item.status] || { bg: '#E4E8FE', text: '#4338CA', dot: colors.primary }, [item.status]);
   const cat = useMemo<{ icon?: IconName; bg: string; fg: string }>(() => categoryMeta[item.emoji] || { bg: colors.primaryLight, fg: colors.primary }, [item.emoji]);
-  const statusBerikut = useMemo<StatusLaporan | undefined>(() => NEXT_STATUS[item.status], [item.status]);
+  const statusBerikut = useMemo<StatusLaporan | undefined>(() => {
+    const next = NEXT_STATUS[item.status];
+    if (!next) return undefined;
+    if (role === 'admin') return next;
+    if (role === 'teknisi' && (next === 'Dikerjakan' || next === 'Selesai')) return next;
+    return undefined;
+  }, [item.status, role]);
   const aksi = useMemo<AksiStatus | null>(() => (statusBerikut && AKSI_STATUS[statusBerikut]) || null, [statusBerikut]);
 
   return (
@@ -146,6 +166,12 @@ const ReportCard = React.memo(function ReportCard({
           <Text style={styles.loc} numberOfLines={1}>{item.lokasi}</Text>
         </View>
         {item.deskripsi ? <Text style={styles.desc} numberOfLines={2}>{item.deskripsi}</Text> : null}
+        {item.cancelReason && item.status !== 'Dibatalkan' ? (
+          <View style={styles.cancelPill}>
+            <Ionicons name="alert-circle-outline" size={13} color={colors.warning} />
+            <Text style={styles.cancelPillText} numberOfLines={1}>Pengajuan Batal (Menunggu ACC)</Text>
+          </View>
+        ) : null}
         <View style={styles.foot}>
           <View style={styles.timeRow}>
             <Ionicons name="time-outline" size={14} color={colors.placeholder} />
@@ -227,4 +253,6 @@ const styles = StyleSheet.create({
   emptyIcon: { width: 68, height: 68, borderRadius: 34, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
   emptyTitle: { fontSize: 16, fontWeight: '800', color: colors.text, marginBottom: 6 },
   emptyText: { fontSize: 13.5, color: colors.muted, textAlign: 'center', lineHeight: 19 },
+  cancelPill: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', marginTop: 8, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: '#FEF3C7' },
+  cancelPillText: { fontSize: 11.5, fontWeight: '700', color: '#B45309' },
 });

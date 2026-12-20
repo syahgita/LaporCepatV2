@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import * as auth from '../services/authService';
-import type { AuthUser, SessionResult, RegisterData } from '../services/authService';
+import type { AuthUser, SessionResult, RegisterData, UserRole } from '../services/authService';
 import { supabase, supabaseConfigured } from '../lib/supabase';
 import { setJwtToken, clearJwtToken } from '../services/apiClient';
 
@@ -14,7 +14,7 @@ export interface AuthContextValue {
   isAuthenticated: boolean;
   login: (id: string, pw: string) => Promise<any>;
   register: (data: RegisterData) => Promise<any>;
-  loginDemo: () => Promise<any>;
+  loginDemo: (role?: UserRole) => Promise<any>;
   loginBiometric: () => Promise<any>;
   logout: () => Promise<void>;
   authTest: typeof authAuthTest;
@@ -46,7 +46,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }): React
         const email = session.user.email || '';
         const username = String(session.user.user_metadata?.username || email.split('@')[0] || 'warga');
         const nama = String(session.user.user_metadata?.nama || username);
-        setUser({ id: session.user.id, nama, username, email });
+        const rawRole = session.user.app_metadata?.role ?? session.user.user_metadata?.role;
+        const role: UserRole = rawRole === 'admin' || rawRole === 'teknisi' ? rawRole : 'user';
+        setUser({ id: session.user.id, nama, username, email, role });
         setToken(session.access_token);
         await setJwtToken(session.access_token);
       } else if (event === 'SIGNED_OUT') {
@@ -75,7 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }): React
     isAuthenticated: !!user && !!token,
     login: async (id: string, pw: string) => { const r = await auth.login(id, pw); setUser(r.user || r); setToken(r.token); return r; },
     register: async (data: RegisterData) => { const r = await auth.register(data); setUser(r.user || r); setToken(r.token); return r; },
-    loginDemo: async () => { const r = await auth.loginDemo(); setUser(r.user || r); setToken(r.token); return r; },
+    loginDemo: async (role?: UserRole) => { const r = await auth.loginDemo(role); setUser(r); setToken(r.token); return r; },
     loginBiometric: async () => { const r = await auth.loginBiometric(); setUser(r.user || r); setToken(r.token); return r; },
     logout: async () => { await auth.logout(); setUser(null); setToken(null); },
     authTest: authAuthTest,
